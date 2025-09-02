@@ -15,7 +15,8 @@ def main():
                         userId INTEGER PRIMARY KEY,
                         firstName TEXT,
                         lastName TEXT
-                      )''')
+                      )'''
+                   )
                       
     # callLogs table (with FK to users table)
     cursor.execute('''CREATE TABLE IF NOT EXISTS callLogs (
