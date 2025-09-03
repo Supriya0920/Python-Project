@@ -1,12 +1,13 @@
 import csv
 import sqlite3
-
+import os
 # Connect to the SQLite in-memory database
 conn = sqlite3.connect(':memory:')
 
 # A cursor object to execute SQL commands
 cursor = conn.cursor()
-
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # points to Pythonsql
+RESOURCES_DIR = os.path.join(BASE_DIR, "resources")
 
 def main():
 
@@ -14,10 +15,11 @@ def main():
     cursor.execute('''CREATE TABLE IF NOT EXISTS users (
                         userId INTEGER PRIMARY KEY,
                         firstName TEXT,
-                        lastName TEXT
+                        lastName TEXT,
+                        UNIQUE(firstName, lastName)
                       )'''
                    )
-                      
+
     # callLogs table (with FK to users table)
     cursor.execute('''CREATE TABLE IF NOT EXISTS callLogs (
         callId INTEGER PRIMARY KEY,
@@ -26,14 +28,16 @@ def main():
         endTime INTEGER,
         direction TEXT,
         userId INTEGER,
-        FOREIGN KEY (userId) REFERENCES users(userId)
+        FOREIGN KEY (userId) REFERENCES users(userId),
+        UNIQUE(phoneNumber, startTime, userId)
+
     )''')
 
     # You will implement these methods below. They just print TO-DO messages for now.
-    load_and_clean_users('../../resources/users.csv')
-    load_and_clean_call_logs('../../resources/callLogs.csv')
-    write_user_analytics('../../resources/userAnalytics.csv')
-    write_ordered_calls('../../resources/orderedCalls.csv')
+    load_and_clean_users(os.path.join(RESOURCES_DIR, "users.csv"))
+    load_and_clean_call_logs(os.path.join(RESOURCES_DIR, "callLogs.csv"))
+    write_user_analytics(os.path.join(RESOURCES_DIR, "userAnalytics.csv"))
+    write_ordered_calls(os.path.join(RESOURCES_DIR, "orderedCalls.csv"))
 
     # Helper method that prints the contents of the users and callLogs tables. Uncomment to see data.
     # select_from_users_and_call_logs()
@@ -56,61 +60,91 @@ def load_and_clean_users(file_path):
             line = row.strip().split(",")
             if len(line)!=2 or '' in line:
                 continue
+            cursor.execute("SELECT userId FROM users WHERE firstName=? AND lastName=?", (line[0], line[1]))
+            if cursor.fetchone():
+                continue
             cursor.execute("insert into users(userId,firstName,lastName) values(?,?,?)", (userId,line[0],line[1]))
             userId +=1
     conn.commit()
-    # print(cursor.fetchall())
+    print("TODO: load_and_clean_users","\n")
+    cursor.execute("SELECT * FROM users")
+    for row in cursor.fetchall():
+        print(row)
 
 
 # This function will load the callLogs.csv file into the callLogs table, discarding any records with incomplete data
 def load_and_clean_call_logs(file_path):
-    with open(file_path, "r") as my_file1:
-        next(my_file1)
-        callLogs = my_file1.readlines()
+    with open(file_path, "r") as my_file:
+        next(my_file)
+        callLogs = my_file.readlines()
         callId = 1
         for row in callLogs:
-            line1 = row.strip().split(",")
-            if len(line1)!= 5 or '' in line1:
+            line = row.strip().split(",")
+            if len(line)!= 5 or '' in line:
                 continue
-            cursor.execute("insert into callLogs(callId,phoneNumber,startTime,endTime,direction,userId) values(?,?,?,?,?,?)",(callId,line1[0],line1[1],line1[2],line1[3],line1[4]))
+            phoneNumber,startTime,endTime,direction,userId=line
+            cursor.execute("SELECT 1 FROM callLogs WHERE phoneNumber=? AND startTime=? AND userId=?", (phoneNumber,startTime,userId))
+            if cursor.fetchone():
+                continue
+
+            cursor.execute("insert into callLogs(callId,phoneNumber,startTime,endTime,direction,userId) values(?,?,?,?,?,?)",(callId,phoneNumber,startTime,endTime,direction,userId))
             callId +=1
     conn.commit()
-
-    # print("TODO: load_call_logs")
+    print("\n")
+    print("TODO: load_call_logs")
+    cursor.execute("SELECT * FROM callLogs")
+    print("\n")
+    for row in cursor.fetchall():
+        print(row)
 
 
 # This function will write analytics data to testUserAnalytics.csv - average call time, and number of calls per user.
 # You must save records consisting of each userId, avgDuration, and numCalls
 # example: 1,105.0,4 - where 1 is the userId, 105.0 is the avgDuration, and 4 is the numCalls.
 def write_user_analytics(csv_file_path):
-    with open(csv_file_path,"w",newline='') as file1:
-        writeUser = csv.writer(file1)
+    with open(csv_file_path,"w",newline='') as file:
+        writeUser = csv.writer(file)
         writeUser.writerow(["userId","avgDuration","numCalls"])
         cursor.execute('''
-        select userId, 
+        select userId,
         ROUND(avg(endTime-startTime),1) as avgCallDuration,
         count(callId) as totalUserCalls from callLogs group by userId''')
+        print("\n")
+        print("TODO: write_user_analytics","\n")
         for row in cursor.fetchall():
             writeUser.writerow(row)
+            print(row)
 
 
-    print("TODO: write_user_analytics")
+    # print("TODO: write_user_analytics")
+    # # cursor.execute("SELECT * FROM ")
+    # for row in cursor.fetchall():
+    #     writeUser.writerow(row)
+    #     print(row)
 
 
 # This function will write the callLogs ordered by userId, then start time.
 # Then, write the ordered callLogs to orderedCalls.csv
 def write_ordered_calls(csv_file_path):
-    with open(csv_file_path,"w",newline='') as file2:
-        writecallLog = csv.writer(file2)
+    with open(csv_file_path,"w",newline='') as file:
+        writecallLog = csv.writer(file)
         writecallLog.writerow(["callId","phoneNumber","startTime","endTime","direction","userId"])
         cursor.execute('''select * from callLogs order by userId,startTime''')
+        print("\n")
+        print("TODO: write_ordered_calls","\n")
         for row in cursor.fetchall():
             writecallLog.writerow(row)
+            print(row)
+            
     
         
 
-    print("TODO: write_ordered_calls")
-
+    # print("TODO: write_ordered_calls")
+    # cursor.execute("SELECT * FROM orderedCalls")
+    # print("Users table:")
+    # for row in cursor.fetchall():
+    #     print(row)
+ 
 
 
 # No need to touch the functions below!------------------------------------------
